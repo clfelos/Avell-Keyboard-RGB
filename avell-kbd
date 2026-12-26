@@ -1,0 +1,21 @@
+#!/bin/bash
+# Avell STORM BS - wrapper de cores via driver Uniwill (sysfs)
+# Uso: avell-kbd red|green|blue|white|cyan|magenta|yellow|orange|purple|pink|off|on|status
+HELPER="$HOME/.local/bin/avell-kbd-uniwill.py"
+H=(/usr/bin/python3 "$HELPER")
+case "$1" in
+    red)     sudo -n "${H[@]}" --color FF0000 ;;
+    green)   sudo -n "${H[@]}" --color 00FF00 ;;
+    blue)    sudo -n "${H[@]}" --color 0000FF ;;
+    white)   sudo -n "${H[@]}" --color FFFFFF ;;
+    cyan)    sudo -n "${H[@]}" --color 00FFFF ;;
+    magenta) sudo -n "${H[@]}" --color FF00FF ;;
+    yellow)  sudo -n "${H[@]}" --color FFFF00 ;;
+    orange)  sudo -n "${H[@]}" --color FF8000 ;;
+    purple)  sudo -n "${H[@]}" --color 8000FF ;;
+    pink)    sudo -n "${H[@]}" --color FF69B4 ;;
+    off)     sudo -n "${H[@]}" --brightness 0 ;;
+    on)      sudo -n "${H[@]}" --brightness 4 ;;
+    status)  sudo -n "${H[@]}" --status ;;
+    *)       sudo -n "${H[@]}" "$@" ;;
+esac
