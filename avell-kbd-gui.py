@@ -13,8 +13,12 @@ import subprocess
 import sys
 import os
 
-SCRIPT = os.path.expanduser("~/.local/bin/avell-kbd-uniwill.py")
-PYTHON = "/usr/bin/python3"
+_ROOT_HELPER = "/usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py"
+_HERE_HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avell-kbd-uniwill.py")
+_HOME_HELPER = os.path.expanduser("~/.local/bin/avell-kbd-uniwill.py")
+IS_ROOT_HELPER = os.path.exists(_ROOT_HELPER)
+SCRIPT = _ROOT_HELPER if IS_ROOT_HELPER else (_HERE_HELPER if os.path.exists(_HERE_HELPER) else _HOME_HELPER)
+PYTHON = sys.executable  # interpretador que lancou a GUI; casa com a regra sudoers
 
 
 class AvellKbdGUI(Gtk.Window):
@@ -178,16 +182,31 @@ class AvellKbdGUI(Gtk.Window):
         self.color_preview.queue_draw()
 
     def run_command(self, args):
-        """Roda sem senha via sudo -n (regra NOPASSWD com wildcard no sudoers);
-        se falhar, cai para pkexec (um unico popup por clique)."""
+        """Executa o helper com a menor elevacao possivel:
+        - --status: direto, sem elevacao (sysfs e legivel pelo usuario);
+        - helper root-owned (/usr/local/lib/...): sudo -n sem senha, fallback pkexec;
+        - helper gravavel (checkout/home, sem instalacao): apenas pkexec, nunca
+          sudo -n silencioso sobre um script que o usuario pode editar."""
+        if args == ["--status"]:
+            attempts = [([PYTHON], 15)]
+        elif IS_ROOT_HELPER:
+            attempts = [(["/usr/bin/sudo", "-n"], 15), (["/usr/bin/pkexec"], 120)]
+        else:
+            attempts = [(["/usr/bin/pkexec"], 120)]
         last_err = ""
-        for prefix in (["sudo", "-n"], ["pkexec"]):
-            cmd = prefix + [PYTHON, SCRIPT] + args
+        for prefix, tmo in attempts:
+            if args == ["--status"]:
+                cmd = [PYTHON, SCRIPT] + args
+            else:
+                cmd = prefix + [PYTHON, SCRIPT] + args
             try:
-                result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo)
                 if result.returncode == 0:
                     return result.stdout.strip()
                 last_err = result.stderr.strip()
+                # --status direto falhou (sysfs nao legivel?): tenta pkexec uma vez
+                if args == ["--status"] and prefix == [PYTHON]:
+                    attempts.append((["/usr/bin/pkexec"], 120))
             except Exception as e:
                 last_err = str(e)
         return f"Erro: {last_err}"

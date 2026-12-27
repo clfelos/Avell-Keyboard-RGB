@@ -3,6 +3,10 @@
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Python 3](https://img.shields.io/badge/Python-3-blue.svg)
 
+> ⚠️ **Leia antes de instalar — [Segurança](SECURITY.md)**
+> 1. O instalador usa `force=1` no driver `uniwill_laptop` (ignora a whitelist de DMI e *tainta* o kernel) — validado **apenas** no Avell STORM BS.
+> 2. O instalador grava o helper como **root:root somente leitura** (`/usr/local/lib/avell-keyboard-rgb/`) e só então aplica uma regra `sudo NOPASSWD` a ele — assim o `NOPASSWD` não vira “root editando o próprio script”. Se você copiar o helper manualmente para `~/.local/bin`, esse risco **volta**. Para dispensar a regra, use `sudo ./install.sh --no-sudoers` (a GUI/wrapper passam a usar `pkexec`, com senha).
+
 Controle do teclado RGB de **1 zona** do notebook **Avell STORM BS** no Linux, usando o driver `uniwill_laptop` do kernel e sua interface sysfs — **sem escrita direta nos registradores do EC**.
 
 Este projeto foi feito para um hardware específico. **Não há promessa de suporte a outros modelos Avell, barebones, BIOS ou distribuições.**
@@ -66,17 +70,28 @@ cd Avell-Keyboard-RGB
 sudo ./install.sh
 ```
 
-O script `install.sh` é idempotente e instala os arquivos em `~/.local/bin`, cria a entrada `.desktop`, persiste o módulo e configura o sudoers. Veja os comentários no próprio script antes de executar.
+O script `install.sh` é idempotente: instala GUI/wrapper em `~/.local/bin`, o helper como **root:root 0644** em `/usr/local/lib/avell-keyboard-rgb/`, cria a entrada `.desktop`, persiste o módulo e configura o sudoers (validado com `visudo` **antes** de ir para `/etc/sudoers.d/`).
+
+Ele pede uma **confirmação explícita antes de qualquer alteração** (sem resposta afirmativa, aborta sem tocar em nada). Opções:
+
+- `sudo ./install.sh --yes` — pula a confirmação (automação; pessoas reais deveriam ler o aviso antes);
+- `sudo ./install.sh --no-sudoers` — **não** instala a regra `NOPASSWD`; GUI/wrapper usam `pkexec` (senha a cada ação).
 
 ## Uso
 
+Após instalar, invoque o **caminho absoluto** gravado na regra sudoers (o `install.sh` prefere `/usr/bin/python3`) ou use a GUI/wrapper:
+
 ```bash
-sudo -n python3 avell-kbd-uniwill.py --color 0000FF            # azul
-sudo -n python3 avell-kbd-uniwill.py --color FF0000 --brightness 4
-sudo -n python3 avell-kbd-uniwill.py --brightness 0            # desligar
-sudo -n python3 avell-kbd-uniwill.py --status
+sudo -n /usr/bin/python3 /usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py --color 0000FF   # azul
+sudo -n /usr/bin/python3 /usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py --color FF0000 --brightness 4
+sudo -n /usr/bin/python3 /usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py --brightness 0   # desligar
+sudo -n /usr/bin/python3 /usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py --status
 avell-kbd red   # atalhos do wrapper; avell-kbd sem argumento válido repassa "$@" ao helper
 ```
+
+Não use `sudo -n python3 avell-kbd-uniwill.py` a partir do repositório ou da home: caminho relativo/gravável não corresponde à regra root-owned instalada (e, com uma regra antiga, concederia root silencioso a um arquivo editável por você).
+
+> **Instalou uma versão antiga?** Confira se existe regra `NOPASSWD` apontando para `~/.local/bin/avell-kbd-uniwill.py` (inclusive linha manual em `/etc/sudoers`). Se existir, remova-a, valide com `sudo visudo -c` e reinstale a partir desta versão ou desinstale. Uma regra antiga para caminho gravável concede root sem senha a quem editar o arquivo, mesmo que o helper atual já esteja em `/usr/local/lib/avell-keyboard-rgb/`.
 
 GUI: `python3 avell-kbd-gui.py` — seletor de cor, presets, modo 0/1 (desligado/cor fixa), slider de brilho `0..4`, Aplicar/Desligar/Ligar/Status.
 
@@ -89,9 +104,11 @@ GUI: `python3 avell-kbd-gui.py` — seletor de cor, presets, modo 0/1 (desligado
 
 ## Segurança
 
+Veja também [SECURITY.md](SECURITY.md) (como reportar vulnerabilidades).
+
 `force=1` ignora a whitelist de DMI do driver. Foi o caminho que funcionou **neste** STORM BS. Em outro modelo, pode não existir LED compatível ou o comportamento pode diferir. Teste só com leitura (`--status`, inspeção do sysfs) antes de escrever.
 
-A regra `NOPASSWD` com wildcard só é tão segura quanto a posse do helper: se o helper estiver num diretório gravável pelo usuário, quem pode editar o script tem, na prática, root sem senha. Para distribuição pública, prefira instalar o helper em caminho pertencente ao root (somente leitura para o usuário) ou trocar sudo por uma ação PolicyKit/polkit dedicada.
+O `install.sh` instala o helper como **root:root 0644** em `/usr/local/lib/avell-keyboard-rgb/` — somente leitura para o usuário — e aponta a regra `NOPASSWD` (com wildcard apenas nos argumentos) para esse caminho. O wildcard, sozinho, só libera as flags do helper; o risco real seria um helper **gravável pelo usuário**, pois quem edita o arquivo executado pelo sudo obtém root sem senha. Por isso **não copie o helper para `~/.local/bin`** nem torne `~/.local/bin` parte da regra. Se preferir não ter `NOPASSWD`, instale com `--no-sudoers` (a GUI/wrapper pedem a senha via `pkexec`).
 
 ## Limitações conhecidas
 

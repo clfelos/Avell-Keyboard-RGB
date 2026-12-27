@@ -1,21 +1,45 @@
 #!/bin/bash
 # Avell STORM BS - wrapper de cores via driver Uniwill (sysfs)
 # Uso: avell-kbd red|green|blue|white|cyan|magenta|yellow|orange|purple|pink|off|on|status
-HELPER="$HOME/.local/bin/avell-kbd-uniwill.py"
-H=(/usr/bin/python3 "$HELPER")
+# Tenta sudo -n (sem senha, se a regra do install.sh existir) e cai para
+# pkexec (um popup de senha por acao) quando ela nao casa.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+HELPER=""
+for CAND in "/usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py" \
+            "$SCRIPT_DIR/avell-kbd-uniwill.py" \
+            "$HOME/.local/bin/avell-kbd-uniwill.py"; do
+  if [ -f "$CAND" ]; then HELPER="$CAND"; break; fi
+done
+[ -n "$HELPER" ] || { echo "Erro: avell-kbd-uniwill.py nao encontrado (rode install.sh)." >&2; exit 1; }
+
+PYTHON_BIN="/usr/bin/python3"
+[ -x "$PYTHON_BIN" ] || PYTHON_BIN="$(command -v python3)"
+
+run_helper() {
+  # --status e leitura do sysfs: sem elevacao quando possivel
+  if [ "$1" = "--status" ]; then
+    "$PYTHON_BIN" "$HELPER" "$@" && return 0
+  fi
+  # sudo -n silencioso SOMENTE sobre o helper root-owned instalado.
+  if [ "$HELPER" = "/usr/local/lib/avell-keyboard-rgb/avell-kbd-uniwill.py" ]; then
+    /usr/bin/sudo -n "$PYTHON_BIN" "$HELPER" "$@" && return 0
+  fi
+  /usr/bin/pkexec "$PYTHON_BIN" "$HELPER" "$@"
+}
+
 case "$1" in
-    red)     sudo -n "${H[@]}" --color FF0000 ;;
-    green)   sudo -n "${H[@]}" --color 00FF00 ;;
-    blue)    sudo -n "${H[@]}" --color 0000FF ;;
-    white)   sudo -n "${H[@]}" --color FFFFFF ;;
-    cyan)    sudo -n "${H[@]}" --color 00FFFF ;;
-    magenta) sudo -n "${H[@]}" --color FF00FF ;;
-    yellow)  sudo -n "${H[@]}" --color FFFF00 ;;
-    orange)  sudo -n "${H[@]}" --color FF8000 ;;
-    purple)  sudo -n "${H[@]}" --color 8000FF ;;
-    pink)    sudo -n "${H[@]}" --color FF69B4 ;;
-    off)     sudo -n "${H[@]}" --brightness 0 ;;
-    on)      sudo -n "${H[@]}" --brightness 4 ;;
-    status)  sudo -n "${H[@]}" --status ;;
-    *)       sudo -n "${H[@]}" "$@" ;;
+    red)     run_helper --color FF0000 ;;
+    green)   run_helper --color 00FF00 ;;
+    blue)    run_helper --color 0000FF ;;
+    white)   run_helper --color FFFFFF ;;
+    cyan)    run_helper --color 00FFFF ;;
+    magenta) run_helper --color FF00FF ;;
+    yellow)  run_helper --color FFFF00 ;;
+    orange)  run_helper --color FF8000 ;;
+    purple)  run_helper --color 8000FF ;;
+    pink)    run_helper --color FF69B4 ;;
+    off)     run_helper --brightness 0 ;;
+    on)      run_helper --brightness 4 ;;
+    status)  run_helper --status ;;
+    *)       run_helper "$@" ;;
 esac
