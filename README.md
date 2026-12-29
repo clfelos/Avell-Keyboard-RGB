@@ -101,6 +101,7 @@ GUI: `python3 avell-kbd-gui.py` — seletor de cor, presets, modo 0/1 (desligado
 - **Cor não muda, mas o comando retorna sem erro:** confira com `--status` os valores de `multi_intensity` e `brightness`; lembre que canais são `0..50`, não `0..255`.
 - **Brilho 0 não desliga em outros caminhos:** neste driver, `brightness=0` é o desligar provado pelo helper.
 - **GUI pede senha:** a regra `sudo -n` não casou (provável falta do wildcard de argumentos ou caminho diferente), então ela cai para `pkexec`.
+- **Botão Turbo Booster não responde (LEDs de estágio travados) com o RGB funcionando:** o probe do `uniwill_laptop` liga o `ENABLE_MANUAL_CTRL` do EC — a partir daí o EC só reporta o clique (`KEY_F14`) e o driver mainline não aplica nível nenhum. Correção: `sudo ./fix-turbo-button.sh` reconstrói o módulo do kernel em execução sem ligar esse bit (o botão volta a ciclar os 3 estágios e o RGB continua). Requer Secure Boot desligado e rebuild a cada update de kernel; `sudo ./fix-turbo-button.sh --restore-stock` volta o módulo original (backup `.stock-bak`).
 
 ## Segurança
 
